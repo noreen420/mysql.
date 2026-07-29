@@ -2,6 +2,7 @@ import requests
 from bs4 import BeautifulSoup
 import time 
 import re
+from mysql_helper import MySqlHelper
 
 HEADERS = {
     'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/114.0.0.0 Safari/537.36'
@@ -66,6 +67,40 @@ def parse_html(soup, movie_list):
 if __name__ == '__main__':
     movies = fetch_movies()
     print(f"成功抓取 {len(movies)} 条电影数据")
-
+    
     if movies:
-        print(movies[0])
+        print("准备开始存入数据库...")
+        
+        db = MySqlHelper(
+            host='127.0.0.1', 
+            user='root', 
+            password='pl1357900',  
+            database='movie_db'         
+        ) 
+        
+        sql = """
+            INSERT INTO douban_top100 
+            (movie_rank, title, release_year, country, genre, rating, rating_count) 
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
+        """
+        
+        success_count = 0
+        for m in movies:
+            params = (
+                m['rank'], 
+                m['title'], 
+                m['release_year'], 
+                m['country'], 
+                m['genre'], 
+                m['rating'], 
+                m['rating_count']
+            )
+            
+            try:
+                db.execute_update(sql, params) 
+                success_count += 1
+            except Exception as e:
+                print(f"插入 {m['title']} 时发生错误: {e}")
+                
+        print(f" {success_count} 条数据存入 MySQL。")
+        db.close()
